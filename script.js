@@ -329,9 +329,9 @@ document.addEventListener("DOMContentLoaded", () => {
 
         function syncPlaybackPreference() {
             applySlowMotionRate();
-            if (reducedMotionQuery.matches) {
+            if (reducedMotionQuery.matches || document.visibilityState === "hidden") {
                 video.pause();
-            } else {
+            } else if (video.paused) {
                 const playPromise = video.play();
                 if (playPromise && typeof playPromise.catch === "function") {
                     playPromise.catch(() => {
@@ -343,7 +343,8 @@ document.addEventListener("DOMContentLoaded", () => {
 
         video.addEventListener("loadedmetadata", applySlowMotionRate);
         video.addEventListener("play", applySlowMotionRate);
-        video.addEventListener("canplay", syncPlaybackPreference);
+        video.addEventListener("canplay", syncPlaybackPreference, { once: true });
+        document.addEventListener("visibilitychange", syncPlaybackPreference);
 
         if (typeof reducedMotionQuery.addEventListener === "function") {
             reducedMotionQuery.addEventListener("change", syncPlaybackPreference);
@@ -357,6 +358,7 @@ document.addEventListener("DOMContentLoaded", () => {
             video.removeEventListener("loadedmetadata", applySlowMotionRate);
             video.removeEventListener("play", applySlowMotionRate);
             video.removeEventListener("canplay", syncPlaybackPreference);
+            document.removeEventListener("visibilitychange", syncPlaybackPreference);
             if (typeof reducedMotionQuery.removeEventListener === "function") {
                 reducedMotionQuery.removeEventListener("change", syncPlaybackPreference);
             } else if (typeof reducedMotionQuery.removeListener === "function") {

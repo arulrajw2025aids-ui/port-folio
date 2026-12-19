@@ -1,4 +1,4 @@
-const CACHE_NAME = "ar-portfolio-v6";
+const CACHE_NAME = "ar-portfolio-v7";
 const ASSETS_TO_CACHE = [
   "./",
   "./index.html",
@@ -42,8 +42,15 @@ self.addEventListener("activate", (event) => {
 
 // Fetch Event - network first with cache fallback
 self.addEventListener("fetch", (event) => {
-  // Only handle GET requests and local/http domains
-  if (event.request.method !== "GET" || !event.request.url.startsWith(self.location.origin)) {
+  // Never intercept non-GET, cross-origin, Range requests, or media/video streams
+  if (
+    event.request.method !== "GET" ||
+    !event.request.url.startsWith(self.location.origin) ||
+    event.request.headers.has("range") ||
+    event.request.destination === "video" ||
+    event.request.destination === "audio" ||
+    /\.(mp4|webm|ogg|mp3|wav)(\?|$)/i.test(event.request.url)
+  ) {
     return;
   }
   
