@@ -304,6 +304,70 @@ document.addEventListener("DOMContentLoaded", () => {
     animateParticles();
 
     // ----------------------------------------------------------------------
+    // 4.5 Hero Background Video Playback (Top Section Only)
+    // ----------------------------------------------------------------------
+    function initHeroBackgroundVideo() {
+        const video = document.getElementById("heroBgVideo");
+        if (!video) return;
+
+        const SLOW_MOTION_RATE = 0.65;
+
+        video.muted = true;
+        video.loop = true;
+        video.playsInline = true;
+        video.defaultPlaybackRate = SLOW_MOTION_RATE;
+        video.playbackRate = SLOW_MOTION_RATE;
+
+        const reducedMotionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+        function applySlowMotionRate() {
+            video.defaultPlaybackRate = SLOW_MOTION_RATE;
+            if (video.playbackRate !== SLOW_MOTION_RATE) {
+                video.playbackRate = SLOW_MOTION_RATE;
+            }
+        }
+
+        function syncPlaybackPreference() {
+            applySlowMotionRate();
+            if (reducedMotionQuery.matches) {
+                video.pause();
+            } else {
+                const playPromise = video.play();
+                if (playPromise && typeof playPromise.catch === "function") {
+                    playPromise.catch(() => {
+                        // Ignore autoplay restrictions if browser blocks playback
+                    });
+                }
+            }
+        }
+
+        video.addEventListener("loadedmetadata", applySlowMotionRate);
+        video.addEventListener("play", applySlowMotionRate);
+        video.addEventListener("canplay", syncPlaybackPreference);
+
+        if (typeof reducedMotionQuery.addEventListener === "function") {
+            reducedMotionQuery.addEventListener("change", syncPlaybackPreference);
+        } else if (typeof reducedMotionQuery.addListener === "function") {
+            reducedMotionQuery.addListener(syncPlaybackPreference);
+        }
+
+        syncPlaybackPreference();
+
+        window.addEventListener("pagehide", () => {
+            video.removeEventListener("loadedmetadata", applySlowMotionRate);
+            video.removeEventListener("play", applySlowMotionRate);
+            video.removeEventListener("canplay", syncPlaybackPreference);
+            if (typeof reducedMotionQuery.removeEventListener === "function") {
+                reducedMotionQuery.removeEventListener("change", syncPlaybackPreference);
+            } else if (typeof reducedMotionQuery.removeListener === "function") {
+                reducedMotionQuery.removeListener(syncPlaybackPreference);
+            }
+        }, { once: true });
+    }
+
+    initHeroBackgroundVideo();
+
+    // ----------------------------------------------------------------------
     // 5. Typing Animation (Rotating Titles)
     // ----------------------------------------------------------------------
     const typingText = document.getElementById("typingText");
@@ -503,7 +567,11 @@ document.addEventListener("DOMContentLoaded", () => {
                 
                 if (filterValue === "all" || category === filterValue) {
                     card.style.display = "";
-                    gsap.fromTo(card, { opacity: 0, y: 15 }, { opacity: 1, y: 0, duration: 0.4 });
+                    if (typeof gsap !== "undefined") {
+                        gsap.fromTo(card, { opacity: 0, y: 15 }, { opacity: 1, y: 0, duration: 0.4 });
+                    } else {
+                        card.style.opacity = "1";
+                    }
                 } else {
                     card.style.display = "none";
                 }
@@ -553,9 +621,14 @@ document.addEventListener("DOMContentLoaded", () => {
     // ----------------------------------------------------------------------
     // 10. GSAP Scroll Reveals & Animations
     // ----------------------------------------------------------------------
-    gsap.registerPlugin(ScrollTrigger);
-    
+    const hasGsap = typeof gsap !== "undefined";
+    const hasScrollTrigger = typeof ScrollTrigger !== "undefined";
+    if (hasGsap && hasScrollTrigger) {
+        gsap.registerPlugin(ScrollTrigger);
+    }
+
     function initializeHeroAnimations() {
+        if (!hasGsap) return;
         // Hero entry elements
         const tl = gsap.timeline();
         tl.from(".hero-badge", { opacity: 0, y: -20, duration: 0.6, ease: "power2.out" })
@@ -564,44 +637,45 @@ document.addEventListener("DOMContentLoaded", () => {
           .from(".hero-title", { opacity: 0, y: 15, duration: 0.5, ease: "power2.out" }, "-=0.3")
           .from(".hero-tagline", { opacity: 0, y: 15, duration: 0.5, ease: "power2.out" }, "-=0.3")
           .from(".hero-buttons", { opacity: 0, y: 15, duration: 0.5, ease: "power2.out" }, "-=0.2")
-          .from(".hero-socials", { opacity: 0, duration: 0.4 }, "-=0.2")
-          .from(".hero-visual", { opacity: 0, scale: 0.9, duration: 0.8, ease: "power2.out" }, "-=0.8");
+          .from(".hero-socials", { opacity: 0, duration: 0.4 }, "-=0.2");
     }
-    
-    // Global ScrollTrigger configs for standard sections
-    const fadeUpElements = document.querySelectorAll(".about-info-card, .showcase-card, .timeline-item, .skill-category-card, .project-card, #projects .bento-card, .achievement-card, .cert-card, .profile-card, .service-card, .contact-card-item, .contact-form-container, .map-wrapper");
-    
-    fadeUpElements.forEach(elem => {
-        gsap.fromTo(elem, 
-            { opacity: 0, y: 35 },
-            { 
-                opacity: 1, 
-                y: 0, 
-                duration: 0.6,
-                ease: "power1.out",
-                scrollTrigger: {
-                    trigger: elem,
-                    start: "top 85%", // Trigger when top of element hits 85% of screen height
-                    toggleActions: "play none none none"
+
+    if (hasGsap && hasScrollTrigger) {
+        // Global ScrollTrigger configs for standard sections
+        const fadeUpElements = document.querySelectorAll(".about-info-card, .showcase-card, .timeline-item, .skill-category-card, .project-card, #projects .bento-card, .achievement-card, .cert-card, .profile-card, .service-card, .contact-card-item, .contact-form-container, .map-wrapper");
+
+        fadeUpElements.forEach(elem => {
+            gsap.fromTo(elem,
+                { opacity: 0, y: 35 },
+                {
+                    opacity: 1,
+                    y: 0,
+                    duration: 0.6,
+                    ease: "power1.out",
+                    scrollTrigger: {
+                        trigger: elem,
+                        start: "top 85%", // Trigger when top of element hits 85% of screen height
+                        toggleActions: "play none none none"
+                    }
                 }
-            }
-        );
-    });
-    
-    // Animate skill progress bars on scroll entering skills section
-    const skillBars = document.querySelectorAll(".skill-progress-bar .progress");
-    skillBars.forEach(bar => {
-        const targetWidth = bar.style.width;
-        bar.style.width = "0%"; // Reset first
-        
-        ScrollTrigger.create({
-            trigger: bar,
-            start: "top 90%",
-            onEnter: () => {
-                bar.style.width = targetWidth;
-            }
+            );
         });
-    });
+
+        // Animate skill progress bars on scroll entering skills section
+        const skillBars = document.querySelectorAll(".skill-progress-bar .progress");
+        skillBars.forEach(bar => {
+            const targetWidth = bar.style.width;
+            bar.style.width = "0%"; // Reset first
+
+            ScrollTrigger.create({
+                trigger: bar,
+                start: "top 90%",
+                onEnter: () => {
+                    bar.style.width = targetWidth;
+                }
+            });
+        });
+    }
     // ----------------------------------------------------------------------
     // 12. Contact Form Email Submission
     // ----------------------------------------------------------------------
